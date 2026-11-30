@@ -1,0 +1,69 @@
+# dependencies (bun install)
+node_modules
+
+# output
+out
+dist
+*.tgz
+
+# code coverage
+coverage
+*.lcov
+
+# logs
+logs
+_.log
+report.[0-9]_.[0-9]_.[0-9]_.[0-9]_.json
+
+# dotenv environment variable files
+.env
+.env.development.local
+.env.test.local
+.env.production.local
+.env.local
+
+# caches
+.eslintcache
+.cache
+*.tsbuildinfo
+
+# IntelliJ based IDEs
+.idea
+
+# Finder (MacOS) folder config
+.DS_Store
+
+# Python
+.venv
+__pycache__
+*.pyc
+
+# AI Arena runtime data
+arena.db
+*.db
+replays/
+arena/data/
+
+# Claude Code
+.claude
+
+# Playwright MCP
+.playwright-mcp
+
+# debug screenshots
+controller-*.png
+*screenshot*.png
+arena/static/_preview_*.jpg
+
+# local dev-tool state
+.beads/
+.ralph-tui/
+
+# Local credentials, databases and tooling
+.env.*
+!.env.example
+*.sqlite
+*.sqlite3
+*.db-*
+.pytest_cache/
+.ruff_cache/

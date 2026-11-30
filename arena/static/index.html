@@ -1,0 +1,1365 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate" />
+<title>AI Arena · 双大模型火柴人对战</title>
+<style>
+  :root { --bg:#0e1117; --panel:#161b24; --line:#232a36; --txt:#e6e9ef; --dim:#8b93a3;
+          --p1:#3ddc84; --p2:#ff5c7c; --accent:#4da3ff; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif; background:var(--bg); color:var(--txt); }
+  header { padding:14px 20px; border-bottom:1px solid var(--line); display:flex; align-items:center; gap:14px; }
+  header h1 { font-size:18px; margin:0; letter-spacing:.5px; }
+  header .tag { color:var(--dim); font-size:12px; }
+  main { max-width:1060px; margin:0 auto; padding:20px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:18px; }
+  .lobby { display:flex; gap:18px; flex-wrap:wrap; align-items:flex-end; }
+  .pick { display:flex; flex-direction:column; gap:6px; }
+  .pick label { font-size:12px; color:var(--dim); }
+  select, button { background:#0b0f16; color:var(--txt); border:1px solid var(--line); border-radius:8px; padding:9px 12px; font-size:14px; }
+  button { cursor:pointer; }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#04121f; font-weight:600; }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  .stage { position:relative; }
+  canvas { width:100%; display:block; background:#0a0d12; border:1px solid var(--line); border-radius:12px; }
+  .hud { position:absolute; top:10px; left:10px; right:10px; display:flex; justify-content:space-between; align-items:center; pointer-events:none; }
+  .timer { font-size:20px; font-weight:700; color:#fff; text-shadow:0 0 8px #000; }
+  .bar { display:flex; align-items:center; gap:8px; width:40%; }
+  .bar .name { font-size:12px; width:96px; }
+  .bar .track { flex:1; height:12px; background:#000; border-radius:6px; overflow:hidden; }
+  .bar .fill { height:100%; transition:width .1s linear; }
+  #hpA .fill { background:var(--p1); float:right; }
+  #hpB .fill { background:var(--p2); }
+  #hpB .track { text-align:left; }
+  .superstock { font-size:12px; color:#ffd27d; font-weight:800; white-space:nowrap; text-shadow:0 0 8px #000; }
+  .bar .hpnum { font-size:13px; font-weight:700; min-width:26px; text-align:center; font-variant-numeric:tabular-nums; }
+  #hpA .hpnum { color:var(--p1); }
+  #hpB .hpnum { color:var(--p2); }
+  .avatar { width:48px; height:48px; border-radius:8px; border:2px solid var(--p1); overflow:hidden; flex:0 0 auto; background:#000; box-shadow:0 0 6px rgba(0,0,0,.5); }
+  .avatar img { width:100%; height:100%; object-fit:contain; display:block; }
+  #hpB .avatar { border-color:var(--p2); }
+  .cols { display:grid; grid-template-columns:220px 1fr 220px; gap:16px; margin-top:16px; }
+  .side h3 { margin:0 0 8px; font-size:14px; }
+  .side h3.a { color:var(--p1); } .side h3.b { color:var(--p2); }
+  .meta { font-size:12px; color:var(--dim); line-height:1.7; }
+  .meta .k { color:#5b6472; }
+  .reason { background:#0b0f16; border:1px solid var(--line); border-radius:8px; padding:8px 10px; font-size:12px; margin-top:8px; min-height:20px; color:#cbd2de; }
+  .log { margin-top:16px; max-height:150px; overflow:auto; font-size:12px; }
+  .log div { padding:3px 4px; border-bottom:1px solid #10151d; color:var(--dim); }
+  .log .p1 { color:var(--p1); } .log .p2 { color:var(--p2); } .log .sys { color:#ffd166; }
+  .feed { margin-top:8px; max-height:170px; overflow:auto; display:flex; flex-direction:column; gap:3px; }
+  .feed .dline { background:#0b0f16; border:1px solid var(--line); border-radius:6px; padding:4px 8px; font-size:11px; color:#cbd2de; }
+  .feed .dline.p1 { border-left:3px solid var(--p1); }
+  .feed .dline.p2 { border-left:3px solid var(--p2); }
+  .feed .dline.tactic { color:#ffd166; border-left:3px solid #ffd166; font-weight:600; }
+  .feed .dline.dim { opacity:.55; }
+
+  /* ── 完整文字记录弹窗 ─────────────────────────────── */
+  .full-modal { position:fixed; inset:0; display:none; align-items:center; justify-content:center; background:rgba(0,0,0,.72); z-index:60; padding:24px; }
+  .full-modal.show { display:flex; }
+  .full-box { width:100%; max-width:1100px; height:88vh; background:#0a0e14; border:1px solid var(--line); border-radius:14px; display:flex; flex-direction:column; overflow:hidden; }
+  .full-head { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:12px 18px; border-bottom:1px solid var(--line); font-size:15px; font-weight:700; }
+  .full-head .btns { display:flex; gap:8px; }
+  .full-head button { font-size:12px; padding:4px 12px; }
+  .full-cols { flex:1; display:grid; grid-template-columns:1fr 1fr; overflow:hidden; min-height:0; }
+  .full-side { display:flex; flex-direction:column; min-width:0; min-height:0; overflow:hidden; border-right:1px solid var(--line); }
+  .full-side:last-child { border-right:0; }
+  .full-side h4 { margin:0; padding:8px 14px; font-size:13px; border-bottom:1px solid var(--line); }
+  .full-side h4.a { color:var(--p1); } .full-side h4.b { color:var(--p2); }
+  .full-feed { flex:1; overflow:auto; padding:10px; display:flex; flex-direction:column; gap:3px; min-height:0; }
+  .full-feed .dline { background:#0b0f16; border:1px solid var(--line); border-radius:6px; padding:4px 8px; font-size:11px; color:#cbd2de; }
+  .full-feed .dline.p1 { border-left:3px solid var(--p1); }
+  .full-feed .dline.p2 { border-left:3px solid var(--p2); }
+  .full-feed .dline.tactic { color:#ffd166; border-left:3px solid #ffd166; font-weight:600; }
+  .full-feed .dline.dim { opacity:.55; }
+  .waiting .panel { display:flex; flex-direction:column; align-items:center; gap:12px; }
+  .history-list { display:flex; flex-direction:column; gap:8px; }
+  .hist-item { display:flex; justify-content:space-between; align-items:center; gap:12px; background:#0b0f16; border:1px solid var(--line); border-radius:8px; padding:8px 12px; font-size:12px; }
+  .hist-item .hinfo { flex:1; min-width:0; }
+  .hist-item .hmeta { color:var(--dim); font-size:11px; margin-top:2px; }
+  .hist-item .hright { text-align:right; font-size:12px; }
+  .hist-item .hwin-p1 { color:var(--p1); font-weight:700; }
+  .hist-item .hwin-p2 { color:var(--p2); font-weight:700; }
+  .hist-item button.hist-replay { font-size:12px; padding:4px 10px; margin-top:4px; }
+  .overlay { position:absolute; inset:0; display:none; align-items:center; justify-content:center; background:rgba(0,0,0,.55); border-radius:12px; }
+  .overlay.show { display:flex; }
+  .result-box { text-align:center; }
+  .result-box .win { font-size:28px; font-weight:800; }
+  .result-box .why { color:var(--dim); margin-top:6px; }
+  .waiting { position:absolute; inset:0; display:none; align-items:center; justify-content:center; color:#ffd166; font-size:14px; text-align:center; padding:0 24px; }
+  .waiting.show { display:flex; }
+  .controls { display:flex; gap:10px; margin-top:12px; align-items:center; }
+  .controls .spd { color:var(--dim); font-size:12px; }
+
+  /* ── 观战模式（16:9，B站录屏）────────────────────────────── */
+  .mode-btn { margin-left:auto; background:#0b0f16; color:var(--txt); border:1px solid var(--line); border-radius:20px; padding:5px 14px; font-size:13px; cursor:pointer; }
+  .mode-btn.active { background:#ffd166; border-color:#ffd166; color:#04121f; font-weight:700; }
+  #spectator { position:relative; width:100%; max-width:1920px; margin:16px auto 0; aspect-ratio:16/9; background:#05070b; border:1px solid var(--line); border-radius:12px; overflow:hidden; }
+  #specCv { width:100%; height:100%; display:block; }
+  .spec-waiting { position:absolute; inset:0; display:none; align-items:center; justify-content:center; z-index:5; color:#ffd166; font-size:18px; text-align:center; background:rgba(5,7,11,.74); padding:0 24px; }
+  .spec-waiting.show { display:flex; }
+  .spec-hud { position:absolute; top:0; left:0; right:0; height:96px; display:flex; align-items:center; justify-content:space-between; padding:0 44px; background:linear-gradient(180deg, rgba(0,0,0,.88), rgba(0,0,0,0)); z-index:2; pointer-events:none; }
+  .spec-player { display:flex; align-items:center; gap:14px; flex:1; min-width:0; }
+  .spec-player.r { flex-direction:row-reverse; }
+  .spec-avatar { width:62px; height:62px; border-radius:10px; overflow:hidden; flex:0 0 auto; background:#000; border:2px solid var(--p1); box-shadow:0 0 10px rgba(0,0,0,.6); }
+  .spec-player.r .spec-avatar { border-color:var(--p2); }
+  .spec-avatar img { width:100%; height:100%; object-fit:contain; display:block; }
+  .spec-pinfo { display:flex; flex-direction:column; gap:6px; min-width:0; flex:1; max-width:480px; }
+  .spec-player.r .spec-pinfo { align-items:flex-end; }
+  .spec-name { font-size:23px; font-weight:800; color:#fff; line-height:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%; text-shadow:0 0 8px #000; }
+  .spec-model { font-size:13px; color:var(--dim); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%; }
+  .spec-bar { display:flex; align-items:center; gap:10px; width:100%; }
+  .spec-bar .track { flex:1; height:16px; background:#000; border-radius:8px; overflow:hidden; border:1px solid #232a36; }
+  .spec-bar .fill { height:100%; transition:width .1s linear; }
+  #specFillA { background:var(--p1); float:right; }
+  #specFillB { background:var(--p2); }
+  .spec-superstock { font-size:15px; color:#ffd27d; font-weight:800; white-space:nowrap; text-shadow:0 0 8px #000; }
+  .spec-hpnum { font-size:20px; font-weight:800; font-variant-numeric:tabular-nums; min-width:34px; text-align:center; }
+  #specHpNumA { color:var(--p1); } #specHpNumB { color:var(--p2); }
+  .spec-timer { font-size:48px; font-weight:900; color:#fff; font-variant-numeric:tabular-nums; text-shadow:0 0 14px rgba(0,0,0,.8); padding:0 12px; }
+  .spec-cards { position:absolute; bottom:56px; left:0; right:0; display:flex; justify-content:space-between; gap:24px; padding:0 44px; z-index:2; pointer-events:none; }
+  .spec-card { flex:1; max-width:560px; background:rgba(8,10,15,.82); border:1px solid #2a3342; border-left:4px solid var(--p1); border-radius:10px; padding:12px 18px; min-height:104px; }
+  .spec-card.r { border-left:4px solid var(--p2); }
+  .spec-card .spec-tactic { font-size:27px; font-weight:900; color:#fff; line-height:1.15; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+  .spec-card .spec-goal { font-size:16px; color:#d7dee9; margin-top:4px; line-height:1.3; min-height:20px; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+  .spec-card .spec-action { display:inline-block; font-size:14px; font-weight:700; color:var(--p1); margin-top:7px; padding:2px 11px; border:1px solid var(--p1); border-radius:20px; }
+  .spec-card.r .spec-action { color:var(--p2); border-color:var(--p2); }
+  .spec-card.flash { animation:specflash .8s ease; }
+  @keyframes specflash { 0% { box-shadow:0 0 0 0 rgba(255,209,102,.85); border-color:#ffd166; } 100% { box-shadow:0 0 0 0 rgba(255,209,102,0); border-color:#2a3342; } }
+  .spec-events { position:absolute; bottom:0; left:0; right:0; height:56px; display:flex; align-items:center; justify-content:center; gap:10px; padding:0 20px; z-index:2; pointer-events:none; background:linear-gradient(0deg, rgba(0,0,0,.72), rgba(0,0,0,0)); }
+  .spec-event { font-size:15px; font-weight:700; padding:4px 14px; border-radius:6px; background:rgba(8,10,15,.9); border:1px solid #2a3342; color:#fff; white-space:nowrap; }
+  .spec-event.p1 { color:var(--p1); border-color:var(--p1); }
+  .spec-event.p2 { color:var(--p2); border-color:var(--p2); }
+  .spec-fs { position:absolute; top:8px; right:12px; z-index:6; font-size:12px; padding:4px 10px; background:rgba(8,10,15,.7); color:var(--dim); border:1px solid var(--line); border-radius:8px; cursor:pointer; }
+  .spec-fs:hover { color:var(--txt); }
+  .model-form { display:flex; flex-wrap:wrap; gap:12px; align-items:flex-end; }
+  .model-form .pick { display:flex; flex-direction:column; gap:6px; min-width:200px; }
+  .model-form input { background:#0b0f16; color:var(--txt); border:1px solid var(--line); border-radius:8px; padding:9px 12px; font-size:14px; }
+  .model-row { display:flex; justify-content:space-between; align-items:center; gap:12px; background:#0b0f16; border:1px solid var(--line); border-radius:8px; padding:8px 12px; font-size:13px; margin-bottom:8px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>⚔️ AI Arena</h1>
+  <span class="tag">双大模型火柴人格斗 · 后台对局 · 快速重放</span>
+  <span id="buildTag" style="background:#3ddc84;color:#04121f;font-weight:700;padding:3px 12px;border-radius:20px;font-size:13px">🟢 构建 #12</span>
+  <button id="modeBtn" class="mode-btn" style="display:none">🎬 观战模式</button>
+</header>
+<main>
+  <section class="card lobby" id="lobby">
+    <div class="pick"><label>选手 A（左侧）</label><select id="modelA"></select></div>
+    <div class="pick"><label>选手 B（右侧）</label><select id="modelB"></select></div>
+    <button class="primary" id="startBtn">开始对战</button>
+    <button id="historyBtn">📜 历史对战</button>
+    <button id="testbedBtn" onclick="location.href='/arena/static/testbed.html'">🧪 动作测试台</button>
+    <button id="modelMgrBtn">⚙️ 管理模型</button>
+    <span class="meta" id="lobbyHint" style="font-size:12px;color:var(--dim)"></span>
+    <div class="meta" id="assetStatus" style="font-size:11px;color:#ffd166;margin-top:8px;width:100%">资源加载检测中…</div>
+  </section>
+
+  <section class="card" id="modelPanel" style="display:none;margin-top:16px">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+      <h2 style="margin:0;font-size:16px">⚙️ 管理模型（自定义 OpenAI 兼容模型，如火山方舟）</h2>
+      <button id="modelCloseBtn">关闭</button>
+    </div>
+    <div class="model-form">
+      <div class="pick"><label>名称（显示用）</label><input id="mLabel" placeholder="火山 DeepSeek V4 Pro"></div>
+      <div class="pick"><label>模型 ID（发送给 API）</label><input id="mModel" placeholder="deepseek-v4-pro-260425"></div>
+      <div class="pick"><label>Base URL</label><input id="mUrl" value="https://ark.cn-beijing.volces.com/api/v3"></div>
+      <div class="pick"><label>接口类型</label>
+        <select id="mApi">
+          <option value="chat">/chat/completions（聊天补全）</option>
+          <option value="responses">/responses（Responses API）</option>
+        </select>
+      </div>
+      <div class="pick"><label>API Key</label><input id="mKey" type="password" placeholder="留空=保持原 Key"></div>
+      <label class="meta" style="display:flex;align-items:center;gap:6px;padding-bottom:9px">
+        <input type="checkbox" id="mThinking" checked> 关闭思考模式（thinking disabled）
+      </label>
+      <button class="primary" id="mSaveBtn">保存模型</button>
+      <span class="meta" id="mMsg" style="color:var(--dim)"></span>
+    </div>
+    <div id="customList" style="margin-top:12px"></div>
+  </section>
+
+  <section class="card" id="historyPanel" style="display:none;margin-top:16px">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+      <h3 style="margin:0;font-size:15px">📜 历史对战</h3>
+      <button id="historyCloseBtn" style="font-size:12px;padding:5px 10px">✕ 关闭</button>
+    </div>
+    <div class="history-list" id="historyList"></div>
+  </section>
+
+  <section class="card stage" id="stage" style="display:none">
+    <div class="hud">
+      <div class="bar" id="hpA">
+        <div class="avatar"><img id="avatarA" alt="A"></div>
+        <span class="name" id="nameA"></span>
+        <span class="superstock" id="superA">★3</span>
+        <div class="track"><div class="fill" style="width:100%"></div></div>
+        <span class="hpnum" id="hpNumA">100</span>
+      </div>
+      <div class="timer" id="timer">99.0</div>
+      <div class="bar" id="hpB">
+        <span class="hpnum" id="hpNumB">100</span>
+        <div class="track"><div class="fill" style="width:100%"></div></div>
+        <span class="superstock" id="superB">★3</span>
+        <span class="name" id="nameB"></span>
+        <div class="avatar"><img id="avatarB" alt="B"></div>
+      </div>
+    </div>
+    <canvas id="cv" width="800" height="400"></canvas>
+    <div class="waiting" id="waiting">
+      <div class="panel">
+        <div id="waitText">后台对局进行中…</div>
+        <button class="primary" id="pauseBackendBtn">⏸ 暂停后台运行</button>
+      </div>
+    </div>
+    <div class="overlay" id="overlay">
+      <div class="result-box">
+        <div class="win" id="resultWin"></div>
+        <div class="why" id="resultWhy"></div>
+        <button class="primary" style="margin-top:14px" onclick="location.reload()">再来一场</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="cols" id="cols" style="display:none">
+    <div class="side">
+      <h3 class="a" id="sideAName">A</h3>
+      <div class="meta" id="sideAMeta"></div>
+      <div class="reason" id="reasonA">—</div>
+      <div class="feed" id="feedA"></div>
+    </div>
+    <div class="side">
+      <h3>对局说明</h3>
+      <div class="meta">对局在服务端后台完整运行并结算，浏览器只负责快速重放已生成的帧，不做实时决策。</div>
+      <div class="log" id="log"></div>
+    </div>
+    <div class="side">
+      <h3 class="b" id="sideBName">B</h3>
+      <div class="meta" id="sideBMeta"></div>
+      <div class="reason" id="reasonB">—</div>
+      <div class="feed" id="feedB"></div>
+    </div>
+  </section>
+
+  <section class="controls" id="controls" style="display:none">
+    <button id="replayBtn">重播</button>
+    <button id="pauseBtn">暂停</button>
+    <button id="speedBtn">倍速 1×</button>
+    <button id="fullLogBtn">📜 完整文字记录</button>
+    <span class="spd">重放完成后自动显示结算结果。</span>
+  </section>
+</main>
+
+<section id="spectator" style="display:none">
+  <canvas id="specCv" width="1920" height="1080"></canvas>
+  <div class="spec-waiting" id="specWaiting">🎬 对局进行中，完成后自动进入观战…</div>
+  <div class="spec-hud">
+    <div class="spec-player" id="specP1">
+      <div class="spec-avatar"><img id="specAvatarA" alt="A"></div>
+      <div class="spec-pinfo">
+        <div class="spec-name" id="specNameA">A</div>
+        <div class="spec-model" id="specModelA"></div>
+        <div class="spec-bar">
+          <div class="track"><div class="fill" id="specFillA" style="width:100%"></div></div>
+          <span class="spec-superstock" id="specSuperA">★3</span>
+          <span class="spec-hpnum" id="specHpNumA">100</span>
+        </div>
+      </div>
+    </div>
+    <div class="spec-timer" id="specTimer">99.0</div>
+    <div class="spec-player r" id="specP2">
+      <div class="spec-avatar"><img id="specAvatarB" alt="B"></div>
+      <div class="spec-pinfo">
+        <div class="spec-name" id="specNameB">B</div>
+        <div class="spec-model" id="specModelB"></div>
+        <div class="spec-bar">
+          <span class="spec-hpnum" id="specHpNumB">100</span>
+          <span class="spec-superstock" id="specSuperB">★3</span>
+          <div class="track"><div class="fill" id="specFillB" style="width:100%"></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="spec-cards">
+    <div class="spec-card" id="specCardA">
+      <div class="spec-tactic" id="specTacticA">—</div>
+      <div class="spec-goal" id="specGoalA">—</div>
+      <div class="spec-action" id="specActionA">待机</div>
+    </div>
+    <div class="spec-card r" id="specCardB">
+      <div class="spec-tactic" id="specTacticB">—</div>
+      <div class="spec-goal" id="specGoalB">—</div>
+      <div class="spec-action" id="specActionB">待机</div>
+    </div>
+  </div>
+  <div class="spec-events" id="specEvents"></div>
+  <button class="spec-fs" id="specFsBtn" title="全屏">⛶ 全屏</button>
+</section>
+
+<!-- 完整文字记录：决策理由 + 战术全文，两栏滚动弹窗 -->
+<div class="full-modal" id="fullLogModal">
+  <div class="full-box">
+    <div class="full-head">
+      <span>📜 完整文字记录</span>
+      <div class="btns">
+        <button id="fullLogRefreshBtn">刷新</button>
+        <button id="fullLogCloseBtn">✕ 关闭</button>
+      </div>
+    </div>
+    <div class="full-cols">
+      <div class="full-side"><h4 class="a" id="fullLogNameA">A</h4><div class="full-feed" id="fullLogP1"></div></div>
+      <div class="full-side"><h4 class="b" id="fullLogNameB">B</h4><div class="full-feed" id="fullLogP2"></div></div>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+import { Fighter } from '/src/fighter.js?v=15';
+const $ = id => document.getElementById(id);
+const cv = $('cv'), ctx = cv.getContext('2d');
+const specCv = $('specCv'), specCtx = specCv.getContext('2d');
+const W = 800, H = 400, FLOOR = H - 160;
+const TICK_RATE = 20;
+const SPEEDS = [0.25, 0.5, 1, 2, 4, 8, 16];
+
+let matchId = null;
+let frames = [];          // authoritative 20Hz frames
+let renderFrames = [];    // 60Hz combat subframes when available
+let renderRate = TICK_RATE;
+let playTime = 0;         // simulated seconds replayed
+let paused = false, speed = 1;
+let matchState = null, models = { p1: {}, p2: {} };
+let decisions = { p1: {reason:'—'}, p2: {reason:'—'} };
+let currentTactics = { p1: {}, p2: {} };
+let feedCount = { p1: 0, p2: 0 };
+let lastTactic = { p1: '', p2: '' };
+let modelLabel = {};      // model_id -> display label (for history + replay names)
+let lastTs = null;
+let replayReady = false;
+let result = null;
+let resultShown = false;
+let pollTimer = null;
+
+// ── 观战模式 state ──────────────────────────────────────
+let spectatorMode = false;
+let repTactics = [];         // 回放战术时间线 [{side,tick,tactic,goal,reason}]
+let specEventBuf = [];       // 底部关键事件提示 [{text,side,tick}]
+let specEventLastTick = -1;
+let specEventLastKey = "";
+let lastSpecTacticTick = { p1: null, p2: null };
+let lastReplay = null;        // 完整回放数据（完整文字记录弹窗用）
+
+// ── Transient hit-feedback effects (damage popups, hit/block flashes) ──
+// Consumed from each replay frame's `events`; purely cosmetic (no state).
+let fx = [];          // {kind:'pop'|'flash', x, y, text, color, born, life, t, ...}
+let lastFxIdx = -1;   // last frame index whose events have been consumed
+let impactHold = 0;     // visual-only replay pause; never changes recorded frames
+let cameraPulse = null; // visual-only shake around the contact frame
+
+// ── Themed assets (fruit-stall background + pre-trimmed character PNGs) ──
+const V = '23';   // bump to bust stale cached sprites/avatars
+const bgImg = new Image(); bgImg.src = `/arena/static/bg.png?v=${V}`;
+const charImg = { p1: new Image(), p2: new Image() };
+charImg.p1.src = `/arena/static/char1_sprite.png?v=${V}`;
+charImg.p2.src = `/arena/static/char2_sprite.png?v=${V}`;
+$('avatarA').src = `/arena/static/char1_avatar.png?v=${V}`;
+$('avatarB').src = `/arena/static/char2_avatar.png?v=${V}`;
+$('specAvatarA').src = `/arena/static/char1_avatar.png?v=${V}`;
+$('specAvatarB').src = `/arena/static/char2_avatar.png?v=${V}`;
+const knifeImg = new Image(); knifeImg.src = `/arena/static/knife.png?v=${V}`;
+
+// ── Refresh marker + asset diagnostics (see lobby yellow line) ──
+$('buildTag').textContent = `🟢 构建 #${V}`;
+function assetStatus() {
+  const f = (im) => (im.complete && im.naturalWidth)
+    ? `${im.naturalWidth}×${im.naturalHeight} ✓`
+    : (im.complete ? '加载失败 ✗' : '加载中…');
+  $('assetStatus').textContent =
+    `🟢 页面已刷新(构建#${V}) · 立绘P1=${f(charImg.p1)} · P2=${f(charImg.p2)} · 背景=${f(bgImg)} · 头像A=${f($('avatarA'))} · 头像B=${f($('avatarB'))}`;
+}
+for (const im of [bgImg, charImg.p1, charImg.p2, $('avatarA'), $('avatarB')]) {
+  im.addEventListener('load', assetStatus);
+  im.addEventListener('error', assetStatus);
+}
+assetStatus();
+
+// ── Reuse the original Fighter class for per-frame rendering ──
+const f1 = new Fighter(0, 0, 1, '#3ddc84');
+const f2 = new Fighter(0, 0, -1, '#ff5c7c');
+f1.sprite = charImg.p1;
+f2.sprite = charImg.p2;
+
+// ── 观战模式：战术名/动作中文化（自由文本 token，映射不到就回退原文）─────
+const TACTIC_ZH = {
+  counterattack:'反击', rushdown:'强攻压制', rush:'强攻', aggression:'激进进攻', aggressive:'激进进攻',
+  balanced:'均衡',
+  zoning:'远程牵制', zone:'远程牵制', poke:'试探牵制', poking:'试探牵制', keepaway:'游走牵制', keep_away:'游走牵制',
+  turtle:'龟缩防守', turtling:'龟缩防守', defensive:'防守', defense:'防守', defend:'防守', block:'格挡防守',
+  pressure:'施压', press:'施压', bait:'诱敌', baiting:'诱敌', whiff_punish:'抓空惩罚', whiffpunish:'抓空惩罚',
+  punish:'惩罚', punishing:'惩罚', footsies:'立回', neutral:'立回', spacing:'距离控制', runaway:'拖延', run_away:'拖延',
+  timeout:'拖延保优势', timer_scam:'拖延保优势', comeback:'绝地反击', block_and_punish:'格挡反击', block_punish:'格挡反击',
+  hadouken_spam:'飞刀牵制', hadouken:'飞刀牵制', sweep_spam:'扫堂牵制', jump_in:'跳入进攻', jumpin:'跳入进攻',
+  crossup:'逆向进攻', cross_up:'逆向进攻', mixup:'多择', mix_up:'多择', throw:'投技', grab:'抓投',
+  anti_air:'对空', antiair:'对空', punish_whiff:'抓空惩罚', trade:'换血', trading:'换血', careful:'谨慎',
+  approach:'接近', advance:'推进', retreat:'后撤', whiff:'落空', spam:'连发',
+};
+function zhTactic(t) {
+  if (!t) return '—';
+  const raw = String(t).trim();
+  const key = raw.toLowerCase().replace(/[\s\-]+/g, '_');
+  if (TACTIC_ZH[key]) return TACTIC_ZH[key];
+  if (TACTIC_ZH[raw]) return TACTIC_ZH[raw];
+  // 复合 token 逐词翻译（如 approach_punish → 接近惩罚），全部命中才拼接，否则回退原文
+  const parts = key.split('_').filter(Boolean);
+  if (parts.length > 1) {
+    const mapped = parts.map(p => TACTIC_ZH[p]);
+    if (mapped.every(Boolean)) return mapped.join('');
+  }
+  return raw;
+}
+const STATE_ZH = { idle:'待机', walk:'移动', jump:'跳跃', crouch:'蹲伏', attack:'攻击', hitstun:'受击硬直', blockstun:'格挡硬直' };
+const ATTACK_ZH = { lightPunch:'轻拳', mediumPunch:'中拳', heavyPunch:'重拳', lightKick:'轻踢', mediumKick:'中踢', heavyKick:'重踢', uppercut:'升龙拳', sweep:'扫堂腿', hadouken:'西瓜飞刀', meteorRush:'流星突进', skyBreaker:'破空升龙', meteorDive:'陨星俯冲', shadowRush:'极影追击', pulseCounter:'震荡反击', guardBreak:'破防擒拿', jump:'跳跃', somersault:'空翻', dashForward:'前冲', dashBack:'后撤', dashLeft:'左闪', dashRight:'右闪', up:'上移', down:'下蹲', left:'左移', right:'右移' };
+function currentActionZh(f) {
+  if (!f) return '待机';
+  if (f.state === 'attack' && f.current_attack) return ATTACK_ZH[f.current_attack] || f.current_attack;
+  return STATE_ZH[f.state] || f.state;
+}
+
+// 把 LLM 自由文本（reason/goal）里混入的英文动作名/状态词替换成中文（只改展示，不改存储）
+const ZH_TERM_SRC = { ...STATE_ZH, ...ATTACK_ZH,
+  back: '后退', toward: '前进',
+  startup: '前摇', recovery: '收招', active: '判定',
+  attack_phase: '攻击阶段', neutral: '待机',
+};
+const ZH_TERMS = {};
+for (const [k, v] of Object.entries(ZH_TERM_SRC)) ZH_TERMS[k.toLowerCase()] = v;
+const ZH_TERM_RE = new RegExp(
+  '\\b(' + Object.keys(ZH_TERMS).sort((a, b) => b.length - a.length).join('|') + ')\\b',
+  'gi'
+);
+// 旧术语「波动/发波」→ 西瓜飞刀（中→中，长词优先，避免残留旧名）
+const ZH_CN_REPL = [['波动拳', '西瓜飞刀'], ['发波', '掷西瓜飞刀'], ['波动', '西瓜飞刀']];
+function escapeHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[c]);
+}
+
+function zhText(s) {
+  if (s == null) return s;
+  let out = String(s).replace(ZH_TERM_RE, m => ZH_TERMS[m.toLowerCase()]);
+  for (const [from, to] of ZH_CN_REPL) out = out.split(from).join(to);
+  return out;
+}
+
+// ── 模式切换（Debug ↔ 观战）：只切展示，不改变比赛状态/进度 ──
+function syncModeUI() {
+  const spec = spectatorMode;
+  $('stage').style.display = spec ? 'none' : 'block';
+  $('cols').style.display = spec ? 'none' : 'grid';
+  $('spectator').style.display = spec ? 'block' : 'none';
+  $('modeBtn').textContent = spec ? '🐛 调试模式' : '🎬 观战模式';
+  $('modeBtn').classList.toggle('active', spec);
+  $('specWaiting').classList.toggle('show', spec && !replayReady);
+}
+$('modeBtn').onclick = () => { spectatorMode = !spectatorMode; syncModeUI(); };
+$('specFsBtn').onclick = () => {
+  const el = $('spectator');
+  if (document.fullscreenElement) document.exitFullscreen();
+  else if (el.requestFullscreen) el.requestFullscreen();
+};
+
+function setupSpecIdentities() {
+  $('specNameA').textContent = models.p1.label || 'A';
+  $('specNameB').textContent = models.p2.label || 'B';
+  $('specModelA').textContent = models.p1.model_id || '';
+  $('specModelB').textContent = models.p2.model_id || '';
+}
+
+// ── Lobby ──────────────────────────────────────────────
+async function loadModels() {
+  const r = await fetch('/api/arena/models').then(x => x.json());
+  $('modelA').innerHTML = '';
+  $('modelB').innerHTML = '';
+  for (const m of r.models) {
+    const o = document.createElement('option');
+    o.value = m.model_id; o.textContent = m.label;
+    $('modelA').appendChild(o); $('modelB').appendChild(o.cloneNode(true));
+    modelLabel[m.model_id] = m.label;
+  }
+  $('modelB').selectedIndex = Math.min(1, r.models.length - 1);
+  $('lobbyHint').textContent = '点「⚙️ 管理模型」可添加火山方舟等自定义模型（Key 只存本地，不进代码）；RuleBot 无需 Key。';
+}
+
+// ── Model management (custom OpenAI-compatible models) ──
+async function refreshCustomModels() {
+  const r = await fetch('/api/arena/models').then(x => x.json());
+  const custom = (r.models || []).filter(m => m.custom);
+  const list = $('customList');
+  list.innerHTML = '';
+  if (!custom.length) {
+    list.innerHTML = '<div class="meta">还没有自定义模型，填写上方表单保存一个。</div>';
+    return;
+  }
+  for (const m of custom) {
+    const row = document.createElement('div');
+    row.className = 'model-row';
+    const info = document.createElement('span');
+    const style = m.api_style === 'responses' ? '/responses' : '/chat/completions';
+    info.textContent = `${m.label}（${m.model}）· ${style} · ${m.has_key ? '🔑 已配置' : '⚠️ 无 Key'}`;
+    const del = document.createElement('button');
+    del.textContent = '删除';
+    del.onclick = () => deleteModel(m.model_id);
+    row.appendChild(info); row.appendChild(del);
+    list.appendChild(row);
+  }
+}
+
+async function saveModel() {
+  const body = {
+    label: $('mLabel').value.trim(),
+    model: $('mModel').value.trim(),
+    base_url: $('mUrl').value.trim(),
+    api_key: $('mKey').value.trim(),
+    api_style: $('mApi').value,
+    disable_thinking: $('mThinking').checked,
+  };
+  $('mMsg').textContent = '保存中…';
+  const resp = await fetch('/api/arena/models', {
+    method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(body)
+  });
+  const data = await resp.json().catch(() => ({}));
+  if (!resp.ok) { $('mMsg').textContent = '保存失败：' + (data.detail || resp.status); return; }
+  $('mMsg').textContent = '已保存 ✓';
+  $('mKey').value = '';
+  await loadModels();
+  await refreshCustomModels();
+}
+
+async function deleteModel(modelId) {
+  if (!confirm(`删除模型 ${modelId}？`)) return;
+  const resp = await fetch(`/api/arena/models/${encodeURIComponent(modelId)}`, { method: 'DELETE' });
+  if (!resp.ok) { const e = await resp.json().catch(() => ({})); alert('删除失败：' + (e.detail || resp.status)); return; }
+  await loadModels();
+  await refreshCustomModels();
+}
+
+$('modelMgrBtn').onclick = () => {
+  const p = $('modelPanel');
+  const show = p.style.display === 'none';
+  p.style.display = show ? 'block' : 'none';
+  if (show) refreshCustomModels();
+};
+$('modelCloseBtn').onclick = () => { $('modelPanel').style.display = 'none'; };
+$('mSaveBtn').onclick = saveModel;
+
+$('startBtn').onclick = async () => {
+  $('startBtn').disabled = true;
+  $('lobbyHint').textContent = '正在检查选手配置…';
+  try {
+    const body = { competitor_a: $('modelA').value, competitor_b: $('modelB').value, seed: Math.floor(Math.random()*1e6) };
+    const created = await fetch('/api/arena/matches', {
+      method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(body)
+    });
+    const r = await created.json();
+    if (!created.ok) throw new Error(r.detail || '创建比赛失败');
+    matchId = r.match_id;
+    const started = await fetch(`/api/arena/matches/${encodeURIComponent(matchId)}/start`, {method:'POST'});
+    if (!started.ok) {
+      const error = await started.json().catch(() => ({}));
+      throw new Error(error.detail || '启动比赛失败');
+    }
+    beginMatch();
+  } catch (e) {
+    $('lobbyHint').textContent = '无法开赛：' + e.message;
+    $('startBtn').disabled = false;
+  }
+};
+
+// ── Background run + poll ─────────────────────────────
+function beginMatch() {
+  $('lobby').style.display = 'none';
+  $('modeBtn').style.display = '';
+  syncModeUI();
+  $('controls').style.display = 'flex';
+  $('waiting').classList.add('show');
+  $('waitText').textContent = '后台对局进行中…';
+  setBackendPaused(false);
+  feedCount = { p1: 0, p2: 0 };
+  lastTactic = { p1: '', p2: '' };
+  lastReplay = null;
+  $('feedA').innerHTML = '';
+  $('feedB').innerHTML = '';
+  pollStatus();
+}
+
+async function pollStatus() {
+  let r;
+  try {
+    r = await fetch(`/api/arena/matches/${matchId}`).then(x => x.json());
+  } catch (e) {
+    pollTimer = setTimeout(pollStatus, 1500);
+    return;
+  }
+  if (r.status === 'FINISHED' || r.status === 'CANCELLED' || r.status === 'FAILED') {
+    setBackendPaused(false);
+    await loadReplay();
+  } else {
+    const max = r.max_tick || 1980, t = r.tick || 0;
+    const pausedNow = r.status === 'PAUSED';
+    setBackendPaused(pausedNow);
+    $('waitText').textContent = pausedNow
+      ? `⏸ 已暂停（tick ${t} / ${max}）`
+      : `后台对局进行中… tick ${t} / ${max}`;
+    renderLiveStrategy(r);
+    pollTimer = setTimeout(pollStatus, 1000);
+  }
+}
+
+async function loadReplay() {
+  const rep = await fetch(`/api/arena/matches/${matchId}/replay`).then(x => x.json());
+  playReplayData(rep);
+}
+
+function playReplayData(rep) {
+  const cfg = rep.config || {};
+  const aid = cfg.competitor_a?.model_id;
+  const bid = cfg.competitor_b?.model_id;
+  models.p1 = { model_id: aid, label: cfg.competitor_a?.label || modelLabel[aid] || aid || 'A' };
+  models.p2 = { model_id: bid, label: cfg.competitor_b?.label || modelLabel[bid] || bid || 'B' };
+  result = rep.result || null;
+  repTactics = rep.tactics || [];
+  lastReplay = rep;          // 完整文字记录用
+  setupSpecIdentities();
+  // reset per-replay spectator state
+  specEventBuf = []; specEventLastTick = -1; specEventLastKey = ""; lastSpecTacticTick = { p1: null, p2: null };
+
+  frames = (rep.frames || []).slice();
+  renderFrames = [];
+  for (let i = 0; i < frames.length; i++) {
+    const outer = frames[i];
+    const micros = Array.isArray(outer.subframes) && outer.subframes.length ? outer.subframes : [outer];
+    for (const micro of micros) renderFrames.push({ ...micro, logicIndex: i, visual: micro.visual || { p1: micro.p1, p2: micro.p2 } });
+  }
+  renderRate = renderFrames.length > frames.length ? 60 : TICK_RATE;
+
+  // last decision reason per side
+  for (const d of (rep.decisions || [])) {
+    if (d.side === 'p1') decisions.p1 = { reason: zhText(d.plan?.reason || '—') };
+    if (d.side === 'p2') decisions.p2 = { reason: zhText(d.plan?.reason || '—') };
+  }
+
+  const last = frames.length ? frames[frames.length - 1] : null;
+  matchState = {
+    payload: {
+      status: 'FINISHED',
+      tick: last ? last.tick : 0,
+      round_timer: last ? last.round_timer : 0,
+      p1: last ? last.p1 : {},
+      p2: last ? last.p2 : {},
+      tactics: { p1: {}, p2: {} },
+      models: { p1: models.p1, p2: models.p2 },
+    }
+  };
+
+  $('nameA').textContent = models.p1.label;
+  $('nameB').textContent = models.p2.label;
+  $('sideAName').textContent = models.p1.label;
+  $('sideBName').textContent = models.p2.label;
+  $('reasonA').textContent = decisions.p1.reason;
+  $('reasonB').textContent = decisions.p2.reason;
+  currentTactics = { p1: {}, p2: {} };  // 战术时间线在 rep.tactics（观战用）；调试面板此处保持空
+  renderSideMeta();
+  renderReplayFeed(rep.decisions || []);
+
+  // bring up the arena (works for both live-complete and history playback)
+  $('lobby').style.display = 'none';
+  $('historyPanel').style.display = 'none';
+  syncModeUI();
+  $('controls').style.display = 'flex';
+  $('waiting').classList.remove('show');
+  playTime = 0;
+  resultShown = false;
+  replayReady = true;
+  fx = []; lastFxIdx = -1; impactHold = 0; cameraPulse = null;   // reset visual feedback
+
+  if (!renderFrames.length) {
+    showResult();
+  } else {
+    log(`对局完成，重放 ${frames.length} 帧（${speed}×）`, 'sys');
+    const aCalls = rep.stats?.p1?.model_total_attempts || 0;
+    const bCalls = rep.stats?.p2?.model_total_attempts || 0;
+    if (aCalls || bCalls) log(`模型请求尝试：A ${aCalls} 次，B ${bCalls} 次`, 'sys');
+    const attackNames = new Set(['lightPunch','mediumPunch','heavyPunch','lightKick','mediumKick','heavyKick',
+      'uppercut','sweep','hadouken','shadowRush','guardBreak']);
+    const requested = { p1: 0, p2: 0 }, started = { p1: 0, p2: 0 };
+    for (const d of rep.decisions || []) {
+      if (!d.ok || !(d.side in requested)) continue;
+      for (const segment of d.plan?.actions || [])
+        for (const action of segment.press || []) if (attackNames.has(action)) requested[d.side]++;
+    }
+    for (const frame of frames)
+      for (const event of frame.events || [])
+        if (event.type === 'attack_started' && event.actor in started) started[event.actor]++;
+    log(`计划攻击／实际发动：A ${requested.p1}／${started.p1}，B ${requested.p2}／${started.p2}`, 'sys');
+  }
+}
+
+// ── Saved match history (persisted across server restarts) ──
+$('historyBtn').onclick = async () => {
+  const open = $('historyPanel').style.display === 'none';
+  $('historyPanel').style.display = open ? 'block' : 'none';
+  if (open) await loadHistory();
+};
+$('historyCloseBtn').onclick = () => { $('historyPanel').style.display = 'none'; };
+
+async function loadHistory() {
+  const list = $('historyList');
+  list.innerHTML = '<div class="meta">加载中…</div>';
+  let r;
+  try { r = await fetch('/api/arena/history').then(x => x.json()); }
+  catch (e) { list.innerHTML = '<div class="meta">历史加载失败</div>'; return; }
+  const matches = r.matches || [];
+  if (!matches.length) { list.innerHTML = '<div class="meta">暂无历史对战记录</div>'; return; }
+  list.innerHTML = '';
+  for (const m of matches) {
+    const a = modelLabel[m.competitor_a] || m.competitor_a || 'A';
+    const b = modelLabel[m.competitor_b] || m.competitor_b || 'B';
+    const w1 = m.winner === 'p1' ? 'hwin-p1' : '';
+    const w2 = m.winner === 'p2' ? 'hwin-p2' : '';
+    const er = m.end_reason === 'ko' ? 'KO' : m.end_reason === 'timeout' ? '超时' : (m.end_reason || '—');
+    const time = (m.created_at || '').replace('T', ' ').slice(0, 16);
+    const winText = m.winner === 'draw' ? '平局' : (m.winner === 'p1' ? a : b) + ' 胜';
+    const item = document.createElement('div');
+    item.className = 'hist-item';
+    item.innerHTML =
+      `<div class="hinfo">` +
+        `<div><span class="${w1}">${escapeHtml(a)}</span> vs <span class="${w2}">${escapeHtml(b)}</span></div>` +
+        `<div class="hmeta">${escapeHtml(time)} · ${escapeHtml(er)} · ${escapeHtml(m.match_id)}</div>` +
+      `</div>` +
+      `<div class="hright">` +
+        `<div>${escapeHtml(winText)}</div>` +
+        (m.has_replay ? `<button class="hist-replay" data-mid="${escapeHtml(m.match_id)}">观看</button>` : `<span class="hmeta">无回放</span>`) +
+      `</div>`;
+    list.appendChild(item);
+  }
+  list.querySelectorAll('.hist-replay').forEach(b => {
+    b.onclick = async () => {
+      b.disabled = true;
+      try {
+        const rep = await fetch(`/api/arena/history/${b.dataset.mid}`).then(x => x.json());
+        matchId = b.dataset.mid;
+        playReplayData(rep);
+      } catch (e) {
+        b.disabled = false;
+        log('回放加载失败', 'sys');
+      }
+    };
+  });
+}
+
+function renderSideMeta() {
+  for (const [side, id] of [['p1','sideAMeta'],['p2','sideBMeta']]) {
+    const m = models[side] || {};
+    const t = currentTactics[side] || {};
+    $(id).innerHTML =
+      `<span class="k">模型</span> ${escapeHtml(m.label||side)}<br>` +
+      `<span class="k">战术</span> ${escapeHtml(zhText(zhTactic(t.tactic)))}<br>` +
+      `<span class="k">目标</span> ${escapeHtml(zhText(t.goal || '—'))}`;
+  }
+}
+
+function showResult() {
+  if (resultShown) return;
+  resultShown = true;
+  $('overlay').classList.add('show');
+  const w = result?.winner === 'p1' ? models.p1.label : result?.winner === 'p2' ? models.p2.label : '平局';
+  $('resultWin').textContent = result?.winner === 'draw' ? '平局' : `🏆 ${w} 获胜`;
+  $('resultWin').style.color = result?.winner === 'p1' ? 'var(--p1)' : result?.winner === 'p2' ? 'var(--p2)' : '#fff';
+  const er = result?.end_reason;
+  $('resultWhy').textContent = er === 'ko' ? 'KO 击倒' : er === 'timeout' ? '时间耗尽' : (er || '—');
+  log(`比赛结束：${$('resultWin').textContent}（${$('resultWhy').textContent}）`, 'sys');
+}
+
+function log(text, cls='') {
+  const d = document.createElement('div');
+  if (cls) d.className = cls;
+  d.textContent = text;
+  $('log').prepend(d);
+  while ($('log').children.length > 60) $('log').lastChild.remove();
+}
+
+// ── Live strategy readout + backend pause/resume ──────
+function setBackendPaused(paused) {
+  $('pauseBackendBtn').textContent = paused ? '▶ 继续对战' : '⏸ 暂停后台运行';
+}
+
+function feed(side, text, cls = '') {
+  const d = document.createElement('div');
+  d.className = 'dline ' + side + (cls ? ' ' + cls : '');
+  d.textContent = text;
+  const el = side === 'p1' ? $('feedA') : $('feedB');
+  el.prepend(d);
+  while (el.children.length > 40) el.lastChild.remove();
+}
+
+function reasonOf(d) { return zhText(d.reason ?? d.plan?.reason ?? ''); }
+
+// 决策行前缀：当时双方血量，如 "[模型A:80 模型B:95] "（无 hp 数据时返回空串）
+function hpTag(hp) {
+  if (!hp || hp.p1 == null || hp.p2 == null) return '';
+  const a = models.p1?.label || 'A', b = models.p2?.label || 'B';
+  return `[${a}:${Math.round(hp.p1)} ${b}:${Math.round(hp.p2)}] `;
+}
+
+// tick → 秒（20Hz），决策时间标签更直观：t348 → 17.4s
+function tickLabel(tick) {
+  if (tick == null) return '';
+  return (tick / TICK_RATE).toFixed(1) + 's';
+}
+
+function renderReplayFeed(decisions) {
+  feedCount = { p1: 0, p2: 0 };
+  $('feedA').innerHTML = '';
+  $('feedB').innerHTML = '';
+  for (const d of decisions) {
+    const side = d.side;
+    if (side !== 'p1' && side !== 'p2') continue;
+    const ok = d.ok !== false;
+    const r = reasonOf(d) || (ok ? '—' : '决策失败/超时');
+    feed(side, `${tickLabel(d.tick)} ${hpTag(d.hp)}${r}`, ok ? '' : 'dim');
+  }
+}
+
+function renderLiveStrategy(r) {
+  // model labels during the live run (replay sets them again later)
+  if (r.config) {
+    const am = r.config.competitor_a?.model_id, bm = r.config.competitor_b?.model_id;
+    models.p1 = { model_id: am, label: r.config.competitor_a?.label || modelLabel[am] || am || 'A' };
+    models.p2 = { model_id: bm, label: r.config.competitor_b?.label || modelLabel[bm] || bm || 'B' };
+    $('nameA').textContent = models.p1.label;
+    $('nameB').textContent = models.p2.label;
+    $('sideAName').textContent = models.p1.label;
+    $('sideBName').textContent = models.p2.label;
+  }
+
+  const tactics = r.tactics || {};
+  currentTactics = { p1: tactics.p1 || {}, p2: tactics.p2 || {} };
+  renderSideMeta();
+
+  // tactic changes as prominent entries
+  for (const side of ['p1', 'p2']) {
+    const t = currentTactics[side];
+    if (t && t.tactic && t.tactic !== lastTactic[side]) {
+      lastTactic[side] = t.tactic;
+      feed(side, `🎯 战术：${zhText(zhTactic(t.tactic))}${t.goal ? ' · ' + zhText(t.goal) : ''}`, 'tactic');
+    }
+  }
+
+  // append only new decisions
+  const decisions = r.decisions || [];
+  let counts = { p1: 0, p2: 0 };
+  let latest = { p1: null, p2: null };
+  for (const d of decisions) {
+    const side = d.side;
+    if (side !== 'p1' && side !== 'p2') continue;
+    if (counts[side] >= feedCount[side]) {
+      const ok = d.ok !== false;
+      const r = reasonOf(d) || (ok ? '—' : '决策失败/超时');
+      feed(side, `${tickLabel(d.tick)} ${hpTag(d.hp)}${r}`, ok ? '' : 'dim');
+    }
+    counts[side]++;
+    latest[side] = d;
+  }
+  feedCount = counts;
+
+  $('reasonA').textContent = latest.p1 ? (zhText(latest.p1.reason) || '—') : '—';
+  $('reasonB').textContent = latest.p2 ? (zhText(latest.p2.reason) || '—') : '—';
+}
+
+// ── 完整文字记录（决策理由 + 战术全文，弹窗两栏查看）────────
+async function openFullLog() {
+  let rep = lastReplay;
+  if (!rep || !(rep.decisions || []).length) {
+    $('fullLogP1').innerHTML = '<div class="meta">加载中…</div>';
+    $('fullLogP2').innerHTML = '<div class="meta">加载中…</div>';
+    try { rep = await fetch(`/api/arena/matches/${matchId}/replay`).then(x => x.json()); }
+    catch (e) { rep = null; }
+  }
+  $('fullLogNameA').textContent = models.p1?.label || 'A';
+  $('fullLogNameB').textContent = models.p2?.label || 'B';
+  $('fullLogModal').classList.add('show');
+  renderFullLog(rep);
+}
+
+// 某一边的完整时间线：战术变更 + 每次决策，按 tick 升序
+function fullLogLines(side, rep) {
+  const lines = [];
+  if (!rep) return lines;
+  for (const t of (rep.tactics || [])) {
+    if (t.side !== side) continue;
+    lines.push({ tick: t.tick ?? 0, cls: 'tactic',
+      text: `🎯 ${tickLabel(t.tick)} 战术：${zhText(zhTactic(t.tactic))}${t.goal ? ' · 目标：' + zhText(t.goal) : ''}${t.reason ? ' · 依据：' + zhText(t.reason) : ''}` });
+  }
+  for (const d of (rep.decisions || [])) {
+    if (d.side !== side) continue;
+    const ok = d.ok !== false;
+    const r = reasonOf(d) || (ok ? '—' : '决策失败/超时');
+    const lat = d.latency_ms != null ? `（${Math.round(d.latency_ms)}ms）` : '';
+    lines.push({ tick: d.tick ?? 0, cls: ok ? '' : 'dim',
+      text: `${tickLabel(d.tick)} ${hpTag(d.hp)}${r}${lat}` });
+  }
+  lines.sort((a, b) => a.tick - b.tick);
+  return lines;
+}
+
+function renderFullLog(rep) {
+  for (const [side, elId] of [['p1', 'fullLogP1'], ['p2', 'fullLogP2']]) {
+    const el = $(elId);
+    el.innerHTML = '';
+    const lines = fullLogLines(side, rep);
+    if (!lines.length) {
+      const m = document.createElement('div');
+      m.className = 'meta'; m.textContent = '无记录';
+      el.appendChild(m);
+      continue;
+    }
+    for (const l of lines) {
+      const d = document.createElement('div');
+      d.className = 'dline ' + side + (l.cls ? ' ' + l.cls : '');
+      d.textContent = l.text;
+      el.appendChild(d);
+    }
+  }
+}
+
+$('fullLogBtn').onclick = openFullLog;
+$('fullLogRefreshBtn').onclick = openFullLog;
+$('fullLogCloseBtn').onclick = () => { $('fullLogModal').classList.remove('show'); };
+$('fullLogModal').addEventListener('click', (e) => { if (e.target === $('fullLogModal')) $('fullLogModal').classList.remove('show'); });
+
+$('pauseBackendBtn').onclick = async () => {
+  const resume = $('pauseBackendBtn').textContent.includes('继续');
+  const action = resume ? 'resume' : 'pause';
+  try {
+    const r = await fetch(`/api/arena/matches/${matchId}/${action}`, { method: 'POST' }).then(x => x.json());
+    setBackendPaused(r.status === 'PAUSED');
+  } catch (e) {
+    log('暂停/继续请求失败，请重试', 'sys');
+  }
+};
+
+$('replayBtn').onclick = () => {
+  playTime = 0;
+  resultShown = false;
+  paused = false;
+  fx = []; lastFxIdx = -1; impactHold = 0; cameraPulse = null;
+  specEventBuf = []; specEventLastTick = -1; specEventLastKey = ""; lastSpecTacticTick = { p1: null, p2: null };
+  $('pauseBtn').textContent = '暂停';
+  $('overlay').classList.remove('show');
+};
+$('pauseBtn').onclick = () => { paused = !paused; $('pauseBtn').textContent = paused ? '继续' : '暂停'; };
+$('speedBtn').onclick = () => {
+  const i = SPEEDS.indexOf(speed);
+  speed = SPEEDS[(i + 1) % SPEEDS.length];
+  $('speedBtn').textContent = `倍速 ${speed}×`;
+};
+
+// ── Render loop (replay of pre-computed frames) ────────
+// Copy one replay frame's state onto a reusable Fighter, then draw it.
+function applyFrame(f, s) {
+  f.x = s.x ?? 0;
+  f.y = s.y ?? 0;
+  f.facing = s.facing ?? 1;
+  f.state = s.state ?? 'idle';
+  f.currentAttack = s.current_attack ?? null;
+  f.attackFrame = s.attack_frame ?? 0;
+  f.attackHasHit = s.attack_has_hit ?? false;
+  f.stunFrames = s.stun_frames ?? 0;
+  f.attackContext = s.attack_context ?? 'stand';
+  f.isFlipping = s.is_flipping ?? false;
+  f.flipAngle = s.flip_angle ?? 0;
+  f.animTimer = playTime;
+}
+
+function drawShadow(x, y, g = ctx) {
+  const grd = g.createRadialGradient(x, y, 2, x, y, 26);
+  grd.addColorStop(0, 'rgba(0,0,0,.38)');
+  grd.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = grd;
+  g.beginPath(); g.ellipse(x, y, 26, 7, 0, 0, Math.PI * 2); g.fill();
+}
+
+// Hadouken projectile — a thrown knife, tip pointed toward the opponent.
+function drawProjectiles(f0, f1, frac, g = ctx, frameRate = renderRate) {
+  if (!knifeImg || !knifeImg.complete || !knifeImg.naturalWidth) return;
+  const cur = f0.projectiles || [];
+  const next = (f1 && f1.projectiles) || [];
+  const len = 100;                                   // knife tip→handle length (px)
+  const h = len * knifeImg.naturalHeight / knifeImg.naturalWidth;
+  for (const p of cur) {
+    const q = next.find(n => n.owner === p.owner);
+    const step = frac / frameRate;
+    const x = q ? lerp(p.x, q.x, frac) : p.x + (p.vx || 0) * step;
+    const y = q ? lerp(p.y, q.y, frac) : p.y;
+    const dir = (p.vx || 0) >= 0 ? 1 : -1;           // +1 = flying right
+    g.save();
+    g.translate(x, y);
+    g.scale(-dir, 1);                                // flip so the tip leads the flight
+    g.drawImage(knifeImg, -len / 2, -h / 2, len, h);
+    g.restore();
+  }
+}
+
+function lerp(a, b, t) { return a + (b - a) * t; }
+
+// ── Hit feedback: turn one frame's combat events into transient effects ──
+function spawnEvents(frame) {
+  const evs = (frame && frame.events) || [];
+  const now = performance.now();
+  const posOf = (side) => {
+    const f = frame && frame[side];
+    return f ? { x: f.x, y: f.y } : { x: W / 2, y: FLOOR };
+  };
+  for (const e of evs) {
+    if (e.type === 'attack_hit' || e.type === 'projectile_hit') {
+      const targetPos = posOf(e.target);
+      const x = e.x ?? targetPos.x, y = e.y ?? targetPos.y;
+      const dmg = e.damage != null ? Math.round(e.damage) : '';
+      const major = ['heavyPunch', 'heavyKick', 'uppercut', 'sweep', 'shadowRush', 'guardBreak'].includes(e.attack);
+      const ultimate = ['shadowRush', 'guardBreak'].includes(e.attack);
+      const force = ultimate ? 3 : major ? 2 : 1;
+      fx.push({ kind: 'pop', x, y: y - 76, text: `-${dmg}`, color: '#ff5a3c', born: now, life: 0.7, t: 0 });
+      fx.push({ kind: 'flash', x, y: y - 54, color: 'rgba(255,255,255,.9)', r: 23 + force * 11, born: now, life: 0.2, t: 0 });
+      fx.push({ kind: 'impact', x, y: y - 54, color: ultimate ? '#ffd46e' : '#fff4db', force, born: now, life: 0.22, t: 0 });
+      if (speed <= 2) impactHold = Math.max(impactHold, force === 3 ? 0.11 : force === 2 ? 0.075 : 0.038);
+      if (!cameraPulse || force >= cameraPulse.force) cameraPulse = { born: now, life: 0.22, force };
+    } else if (e.type === 'attack_blocked') {
+      const { x, y } = posOf(e.target);
+      fx.push({ kind: 'flash', x, y: y - 46, color: 'rgba(120,190,255,.85)', r: 30, born: now, life: 0.22, t: 0 });
+      fx.push({ kind: 'pop', x, y: y - 82, text: 'BLOCK', color: '#6fb6ff', small: true, born: now, life: 0.55, t: 0 });
+    } else if (e.type === 'clash') {
+      const mx = e.x ?? (frame && frame.p1 && frame.p2 ? (frame.p1.x + frame.p2.x) / 2 : W / 2);
+      const my = e.y ?? (FLOOR - 86);
+      fx.push({ kind: 'clash', x: mx, y: my, born: now, life: 0.42, t: 0 });
+      fx.push({ kind: 'pop', x: mx, y: FLOOR - 86, text: '相杀', color: '#ffe066', small: true, born: now, life: 0.55, t: 0 });
+    }
+  }
+}
+
+function updateFx(now) {
+  for (const e of fx) e.t = (now - e.born) / 1000;
+  fx = fx.filter(e => e.t < e.life);
+}
+
+function cameraOffset(now) {
+  if (!cameraPulse) return { x: 0, y: 0 };
+  const t = (now - cameraPulse.born) / 1000;
+  if (t >= cameraPulse.life) { cameraPulse = null; return { x: 0, y: 0 }; }
+  const fade = 1 - t / cameraPulse.life;
+  const amplitude = cameraPulse.force * 2.3 * fade;
+  return { x: Math.sin(t * 95) * amplitude, y: Math.cos(t * 73) * amplitude * 0.55 };
+}
+
+function drawFx(g = ctx) {
+  for (const e of fx) {
+    const p = Math.min(e.t / e.life, 1);
+    const alpha = 1 - p;
+    if (e.kind === 'clash') {
+      const r = 12 + 34 * p;
+      g.save(); g.globalAlpha = alpha; g.strokeStyle = '#ffe066'; g.lineWidth = 3;
+      g.beginPath(); g.arc(e.x, e.y, r, 0, Math.PI * 2); g.stroke();
+      g.beginPath(); g.moveTo(e.x-r*.7,e.y-r*.7); g.lineTo(e.x+r*.7,e.y+r*.7);
+      g.moveTo(e.x+r*.7,e.y-r*.7); g.lineTo(e.x-r*.7,e.y+r*.7); g.stroke(); g.restore();
+    } else if (e.kind === 'pop') {
+      const rise = 28 * p;
+      g.save();
+      g.globalAlpha = alpha;
+      g.textAlign = 'center';
+      g.lineJoin = 'round';
+      g.font = e.small ? 'bold 15px system-ui,sans-serif' : 'bold 22px system-ui,sans-serif';
+      g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = 3;
+      g.strokeText(e.text, e.x, e.y - rise);
+      g.fillStyle = e.color;
+      g.fillText(e.text, e.x, e.y - rise);
+      g.restore();
+    } else if (e.kind === 'impact') {
+      const r = (13 + e.force * 5) + 27 * p;
+      g.save();
+      g.globalAlpha = alpha * 0.9;
+      g.strokeStyle = e.color;
+      g.lineWidth = Math.max(1, 3.5 - p * 2);
+      for (let i = 0; i < 8; i++) {
+        const angle = i * Math.PI / 4 + 0.2;
+        const inner = r * 0.45, outer = r + 10 + e.force * 2;
+        g.beginPath();
+        g.moveTo(e.x + Math.cos(angle) * inner, e.y + Math.sin(angle) * inner);
+        g.lineTo(e.x + Math.cos(angle) * outer, e.y + Math.sin(angle) * outer);
+        g.stroke();
+      }
+      g.restore();
+    } else if (e.kind === 'flash') {
+      const r = e.r * (0.55 + 0.8 * p);
+      const grad = g.createRadialGradient(e.x, e.y, 1, e.x, e.y, r);
+      grad.addColorStop(0, e.color);
+      grad.addColorStop(1, 'rgba(255,255,255,0)');
+      g.save();
+      g.globalAlpha = alpha;
+      g.fillStyle = grad;
+      g.beginPath(); g.arc(e.x, e.y, r, 0, Math.PI * 2); g.fill();
+      g.restore();
+    }
+  }
+}
+
+// ── 观战渲染：读同一个 playTime 时钟，独立绘制到 16:9 画布 ──
+function interpSide(f0, f1, side, frac) {
+  const a = (f0.visual && f0.visual[side]) || f0[side];
+  const b = (f1.visual && f1.visual[side]) || f1[side];
+  return {
+    x: lerp(a.x, b.x, frac), y: lerp(a.y, b.y, frac),
+    state: a.state, facing: a.facing,
+    current_attack: a.current_attack,
+    attack_frame: (a.current_attack === b.current_attack) ? lerp(a.attack_frame, b.attack_frame, frac) : a.attack_frame,
+    attack_has_hit: a.attack_has_hit, stun_frames: a.state === b.state ? lerp(a.stun_frames, b.stun_frames, frac) : a.stun_frames,
+    attack_context: a.attack_context, is_flipping: a.is_flipping,
+    flip_angle: (a.is_flipping && b.is_flipping) ? lerp(a.flip_angle, b.flip_angle, frac) : a.flip_angle,
+  };
+}
+
+function updateSpecHud(f0) {
+  const hpA = Math.max(0, f0.p1.hp ?? 0), hpB = Math.max(0, f0.p2.hp ?? 0);
+  $('specFillA').style.width = hpA + '%';
+  $('specFillB').style.width = hpB + '%';
+  $('specHpNumA').textContent = Math.round(hpA);
+  $('specHpNumB').textContent = Math.round(hpB);
+  $('specSuperA').textContent = '★' + (f0.p1.ultimate_uses_left ?? 2);
+  $('specSuperB').textContent = '★' + (f0.p2.ultimate_uses_left ?? 2);
+  $('specTimer').textContent = Math.max(0, f0.round_timer ?? 0).toFixed(1);
+}
+
+function tacticAt(side, tick) {
+  let cur = null;
+  for (const t of repTactics) if (t.side === side && t.tick <= tick) cur = t;
+  return cur;
+}
+
+function updateSpecCards(idx, renderFrame = null) {
+  const f0 = frames[idx];
+  const shown = renderFrame || f0;
+  const tick = f0.tick;
+  for (const side of ['p1', 'p2']) {
+    const isP1 = side === 'p1';
+    const t = tacticAt(side, tick);
+    $(isP1 ? 'specTacticA' : 'specTacticB').textContent = t ? zhText(zhTactic(t.tactic)) : '—';
+    $(isP1 ? 'specGoalA' : 'specGoalB').textContent = t ? zhText(t.goal || '—') : '—';
+    $(isP1 ? 'specActionA' : 'specActionB').textContent = currentActionZh(shown.visual?.[side] || shown[side]);
+    const tTick = t ? t.tick : -1;
+    // 战术变化时轻微高亮一次；稳定执行不重复闪烁
+    if (tTick >= 0 && lastSpecTacticTick[side] != null && tTick !== lastSpecTacticTick[side]) {
+      const card = $(isP1 ? 'specCardA' : 'specCardB');
+      card.classList.remove('flash');
+      void card.offsetWidth;   // 重启动画
+      card.classList.add('flash');
+    }
+    lastSpecTacticTick[side] = tTick;
+  }
+}
+
+function eventHint(e) {
+  const L = s => s === 'p1' ? (models.p1.label || 'A') : s === 'p2' ? (models.p2.label || 'B') : '';
+  const actor = L(e.actor), target = L(e.target);
+  switch (e.type) {
+    case 'attack_hit':     return { text: `${actor} 命中 · −${Math.round(e.damage ?? 0)}`, side: e.actor };
+    case 'projectile_hit': return { text: `${actor} 西瓜飞刀命中 · −${Math.round(e.damage ?? 0)}`, side: e.actor };
+    case 'attack_blocked': return { text: `${target} 格挡`, side: e.target };
+    case 'clash':          return { text: '相杀', side: '' };
+    case 'attack_miss':    return { text: `${actor} 落空`, side: e.actor };
+    case 'parry':          return { text: `${actor} 防反成功`, side: e.actor };
+    case 'ko':             return { text: `KO！${target} 倒下`, side: e.target };
+    default: return null;
+  }
+}
+
+function updateSpecEvents(f0) {
+  const evs = (f0 && f0.events) || [];
+  const eventKey = f0 ? String(f0.tick) + ":" + String(f0.substep ?? 0) : "";
+  if (evs.length && eventKey !== specEventLastKey) {
+    specEventLastKey = eventKey;
+    specEventLastTick = f0.tick;
+    for (const e of evs) {
+      const h = eventHint(e);
+      if (h) specEventBuf.push({ ...h, tick: f0.tick });
+    }
+    if (specEventBuf.length > 6) specEventBuf.splice(0, specEventBuf.length - 6);
+  }
+  $('specEvents').innerHTML = specEventBuf.map(h =>
+    `<span class="spec-event ${h.side === 'p1' ? 'p1' : h.side === 'p2' ? 'p2' : ''}">${escapeHtml(h.text)}</span>`
+  ).join('');
+}
+
+function drawSpectator() {
+  if (!replayReady || !renderFrames.length) {
+    $('specWaiting').classList.add('show');
+    return;
+  }
+  $('specWaiting').classList.remove('show');
+
+  const t = playTime * renderRate;
+  let idx = Math.floor(t);
+  if (idx >= renderFrames.length) idx = renderFrames.length - 1;
+  const rf0 = renderFrames[idx], rf1 = renderFrames[idx + 1] || rf0;
+  const frac = Math.min(t - idx, 1);
+  const p1 = interpSide(rf0, rf1, 'p1', frac);
+  const p2 = interpSide(rf0, rf1, 'p2', frac);
+
+  // 2:1 世界 contain 到 16:9 画布（黑边，不裁切、不遮挡）
+  const scale = Math.min(specCv.width / W, specCv.height / H);
+  const offX = (specCv.width - W * scale) / 2;
+  const offY = (specCv.height - H * scale) / 2;
+
+  specCtx.clearRect(0, 0, specCv.width, specCv.height);
+  if (bgImg.complete && bgImg.naturalWidth) {
+    specCtx.save();
+    specCtx.translate(offX, offY);
+    specCtx.scale(scale, scale);
+    const bs = Math.max(W / bgImg.naturalWidth, H / bgImg.naturalHeight);
+    const bsw = W / bs, bsh = H / bs;
+    const bsx = (bgImg.naturalWidth - bsw) / 2, bsy = (bgImg.naturalHeight - bsh) / 2;
+    specCtx.drawImage(bgImg, bsx, bsy, bsw, bsh, 0, 0, W, H);
+    specCtx.fillStyle = 'rgba(6,10,18,.16)'; specCtx.fillRect(0, 0, W, H);
+    specCtx.restore();
+  }
+
+  specCtx.save();
+  specCtx.translate(offX, offY);
+  specCtx.scale(scale, scale);
+  const camera = cameraOffset(performance.now());
+  specCtx.translate(camera.x, camera.y);
+  drawShadow(p1.x, p1.y + 2, specCtx);
+  drawShadow(p2.x, p2.y + 2, specCtx);
+  applyFrame(f1, p1); f1.draw(specCtx);
+  applyFrame(f2, p2); f2.draw(specCtx);
+  drawProjectiles(rf0, rf1, frac, specCtx, renderRate);
+  drawFx(specCtx);
+  specCtx.restore();
+
+  updateSpecHud(rf0);
+  updateSpecCards(rf0.logicIndex ?? idx, rf0);
+  updateSpecEvents(rf0);
+}
+
+function render(now) {
+  const dt = lastTs ? Math.min((now - lastTs) / 1000, 0.1) : 0;
+  lastTs = now;
+  if (!paused && replayReady && renderFrames.length) {
+    const advancing = Math.max(0, dt - impactHold);
+    impactHold = Math.max(0, impactHold - dt);
+    playTime += advancing * speed;
+  }
+  updateFx(now);   // age + retire transient hit-feedback effects
+
+  // background (fruit stall), dark fallback until the image loads
+  if (bgImg.complete && bgImg.naturalWidth) {
+    const scale = Math.max(W / bgImg.naturalWidth, H / bgImg.naturalHeight);
+    const sw = W / scale, sh = H / scale;
+    const sx = (bgImg.naturalWidth - sw) / 2, sy = (bgImg.naturalHeight - sh) / 2;
+    ctx.drawImage(bgImg, sx, sy, sw, sh, 0, 0, W, H);
+    ctx.fillStyle = 'rgba(6,10,18,.16)'; ctx.fillRect(0, 0, W, H);
+  } else {
+    ctx.clearRect(0, 0, W, H);
+    ctx.strokeStyle = '#1b2230'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(0, FLOOR); ctx.lineTo(W, FLOOR); ctx.stroke();
+  }
+
+  let p1 = null, p2 = null;
+  let proj0 = null, proj1 = null, projFrac = 0;
+  if (replayReady && renderFrames.length) {
+    const t = playTime * renderRate;
+    let idx = Math.floor(t);
+    if (idx >= renderFrames.length) idx = renderFrames.length - 1;
+    // Consume newly-entered frames' events (cap the burst on 16× speed / seeks)
+    if (idx !== lastFxIdx) {
+      const from = lastFxIdx < 0 ? idx : lastFxIdx + 1;
+      const to = Math.min(idx, from + 12);
+      for (let i = from; i <= to && i < renderFrames.length; i++) spawnEvents(renderFrames[i]);
+      lastFxIdx = idx;
+    }
+    const f0 = renderFrames[idx], f1 = renderFrames[idx + 1] || f0;
+    const pose0 = f0.visual || f0, pose1 = f1.visual || f1;
+    const frac = Math.min(t - idx, 1);
+    proj0 = f0; proj1 = f1; projFrac = frac;
+    p1 = {
+      x: lerp(pose0.p1.x, pose1.p1.x, frac), y: lerp(pose0.p1.y, pose1.p1.y, frac),
+      state: pose0.p1.state, facing: pose0.p1.facing,
+      current_attack: pose0.p1.current_attack,
+      attack_frame: (pose0.p1.current_attack === pose1.p1.current_attack)
+        ? lerp(pose0.p1.attack_frame, pose1.p1.attack_frame, frac) : pose0.p1.attack_frame,
+      attack_has_hit: pose0.p1.attack_has_hit, stun_frames: (pose0.p1.state === pose1.p1.state)
+        ? lerp(pose0.p1.stun_frames, pose1.p1.stun_frames, frac) : pose0.p1.stun_frames,
+      attack_context: pose0.p1.attack_context, is_flipping: pose0.p1.is_flipping,
+      flip_angle: (pose0.p1.is_flipping && pose1.p1.is_flipping)
+        ? lerp(pose0.p1.flip_angle, pose1.p1.flip_angle, frac) : pose0.p1.flip_angle,
+    };
+    p2 = {
+      x: lerp(pose0.p2.x, pose1.p2.x, frac), y: lerp(pose0.p2.y, pose1.p2.y, frac),
+      state: pose0.p2.state, facing: pose0.p2.facing,
+      current_attack: pose0.p2.current_attack,
+      attack_frame: (pose0.p2.current_attack === pose1.p2.current_attack)
+        ? lerp(pose0.p2.attack_frame, pose1.p2.attack_frame, frac) : pose0.p2.attack_frame,
+      attack_has_hit: pose0.p2.attack_has_hit, stun_frames: (pose0.p2.state === pose1.p2.state)
+        ? lerp(pose0.p2.stun_frames, pose1.p2.stun_frames, frac) : pose0.p2.stun_frames,
+      attack_context: pose0.p2.attack_context, is_flipping: pose0.p2.is_flipping,
+      flip_angle: (pose0.p2.is_flipping && pose1.p2.is_flipping)
+        ? lerp(pose0.p2.flip_angle, pose1.p2.flip_angle, frac) : pose0.p2.flip_angle,
+    };
+
+    $('hpA').querySelector('.fill').style.width = Math.max(0, f0.p1.hp) + '%';
+    $('hpB').querySelector('.fill').style.width = Math.max(0, f0.p2.hp) + '%';
+    $('hpNumA').textContent = Math.max(0, Math.round(f0.p1.hp));
+    $('hpNumB').textContent = Math.max(0, Math.round(f0.p2.hp));
+    $('superA').textContent = '★' + (f0.p1.ultimate_uses_left ?? 2);
+    $('superB').textContent = '★' + (f0.p2.ultimate_uses_left ?? 2);
+    $('timer').textContent = Math.max(0, f0.round_timer ?? 0).toFixed(1);
+
+    if (t >= renderFrames.length - 1) showResult();
+  } else if (matchState) {
+    const s = matchState.payload;
+    p1 = { x: s.p1.x ?? 0, y: s.p1.y ?? 0, state: s.p1.state, facing: s.p1.facing,
+           current_attack: s.p1.current_attack, attack_frame: s.p1.attack_frame,
+           attack_has_hit: s.p1.attack_has_hit, stun_frames: s.p1.stun_frames };
+    p2 = { x: s.p2.x ?? 0, y: s.p2.y ?? 0, state: s.p2.state, facing: s.p2.facing,
+           current_attack: s.p2.current_attack, attack_frame: s.p2.attack_frame,
+           attack_has_hit: s.p2.attack_has_hit, stun_frames: s.p2.stun_frames };
+    $('hpA').querySelector('.fill').style.width = Math.max(0, s.p1.hp ?? 0) + '%';
+    $('hpB').querySelector('.fill').style.width = Math.max(0, s.p2.hp ?? 0) + '%';
+    $('hpNumA').textContent = Math.max(0, Math.round(s.p1.hp ?? 0));
+    $('hpNumB').textContent = Math.max(0, Math.round(s.p2.hp ?? 0));
+    $('superA').textContent = '★' + (s.p1.ultimate_uses_left ?? 2);
+    $('superB').textContent = '★' + (s.p2.ultimate_uses_left ?? 2);
+    $('timer').textContent = Math.max(0, s.round_timer ?? 0).toFixed(1);
+  }
+
+  ctx.save();
+  const camera = cameraOffset(now);
+  ctx.translate(camera.x, camera.y);
+  if (p1) drawShadow(p1.x, p1.y + 2);
+  if (p2) drawShadow(p2.x, p2.y + 2);
+  if (p1) { applyFrame(f1, p1); f1.draw(ctx); }
+  if (p2) { applyFrame(f2, p2); f2.draw(ctx); }
+  if (proj0) drawProjectiles(proj0, proj1, projFrac);
+  drawFx();
+  ctx.restore();
+
+  if (spectatorMode) drawSpectator();
+  requestAnimationFrame(render);
+}
+
+loadModels();
+requestAnimationFrame(render);
+</script>
+</body>
+</html>

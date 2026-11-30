@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>V1 火柴人 · 特效试演</title>
+<link rel="stylesheet" href="./visual-demo.css">
+<script type="module" src="./visual-demo.js?v=3"></script>
+</head>
+<body>
+<main>
+  <header><h1>V1 火柴人 · 特效试演</h1><a href="/arena">返回 AI Arena</a></header>
+  <section class="stage" aria-label="对战预览">
+    <canvas id="stage" width="1600" height="800" aria-label="竞技场中的双方动作"></canvas>
+    <div class="hud">
+      <div class="fighter a"><img src="./char1_avatar.png" alt=""><div><span>青方 <b id="hpA">100</b></span><meter id="barA" max="100" value="100" aria-label="青方血量"></meter></div></div>
+      <div class="scene"><b id="mode">增强特效</b><span id="result">选择动作</span></div>
+      <div class="fighter b"><img src="./char2_avatar.png" alt=""><div><span>红方 <b id="hpB">100</b></span><meter id="barB" max="100" value="100" aria-label="红方血量"></meter></div></div>
+    </div>
+  </section>
+  <section class="panel">
+    <div class="actions" id="actions" aria-label="动作"></div>
+    <div class="controls">
+      <button id="look" aria-pressed="true">增强 / 基础</button>
+      <button id="neon" aria-pressed="false">霓虹夜战</button>
+      <button id="play">播放</button>
+      <button id="slow" aria-pressed="false">0.25× 慢放</button>
+      <button id="prev" aria-label="后退一帧">← 1 帧</button>
+      <button id="next" aria-label="前进一帧">1 帧 →</button>
+    </div>
+    <div class="seek"><input id="seek" type="range" min="0" max="0" value="0" aria-label="动作帧"><output id="clock">0 / 0</output></div>
+    <p id="help">点「连续对练」看格挡、挑飞、空踢落空和追击。切换画面会停在当前帧，方便对比。</p>
+  </section>
+</main>
+</body>
+</html>
